@@ -84,18 +84,36 @@
   }
   document.addEventListener('click', firstInteraction, true);
   document.addEventListener('keydown', firstInteraction, true);
-  async function startMusic() {
+  let loading = false;
+  async function refreshMusic() {
+    if (loading) return;
+    loading = true;
+    let updated = [];
     try {
-      const response = await fetch('/music/playlist.json', {cache:'no-cache'});
-      if (response.ok) tracks.push(...(await response.json()).filter(t => /^\/mobile-media\//.test(t.src)));
-    } catch {}
-    if (!tracks.length) tracks.push(fallback);
+      const response = await fetch('/music/playlist.json?v=' + Date.now(), {cache:'no-store'});
+      if (!response.ok) throw new Error();
+      updated = (await response.json()).filter(t => /^\/mobile-media\//.test(t.src));
+    } catch {
+      if (tracks.length) return;
+    } finally { loading = false; }
+    if (!updated.length) updated.push(fallback);
+    if (JSON.stringify(tracks) === JSON.stringify(updated)) return;
+    const current = tracks[select.selectedIndex]?.src;
+    tracks.splice(0, tracks.length, ...updated);
+    select.options.length = 0;
     tracks.forEach(t => select.add(new Option(t.title, t.src)));
     select.hidden = find('.next').hidden = tracks.length < 2;
     audio.loop = tracks.length === 1;
-    choose(0,!paused);
+    const index = tracks.findIndex(t => t.src === current);
+    if (index < 0) choose(0, !paused);
+    else {
+      select.selectedIndex = index;
+      state(!audio.paused);
+    }
   }
-  startMusic();
+  refreshMusic();
+  document.addEventListener('sylvie:refresh-music', refreshMusic);
+  document.addEventListener('pjax:complete', refreshMusic);
   document.addEventListener('DOMContentLoaded', () => {
     // Optional preview metadata differs in count between articles and archive pages.
     if (window.pjax?.options?.selectors) window.pjax.options.selectors = window.pjax.options.selectors.filter(
