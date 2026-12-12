@@ -1,6 +1,7 @@
-const githubComments = document.getElementById('post-comment');
+async function mountComments() {
+  const githubComments = document.querySelector('#post #post-comment');
+  if (!githubComments || document.getElementById('article-waline')) return;
 
-if (githubComments) {
   const section = document.createElement('section');
   section.setAttribute('aria-labelledby', 'article-comments-heading');
   section.innerHTML = '<h2 id="article-comments-heading">免登录评论</h2>' +
@@ -11,11 +12,12 @@ if (githubComments) {
   const stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';
   stylesheet.href = `${client}waline.css`;
-  document.head.append(stylesheet);
+  if (!document.querySelector('link[href="' + stylesheet.href + '"]')) document.head.append(stylesheet);
 
   const status = section.querySelector('[role="status"]');
   try {
     const { init } = await import(`${client}waline.js`);
+    if (!section.isConnected) return;
     const path = window.location.pathname.replace(/\/index\.html$/, '/').replace(/\/?$/, '/');
     init({
       el: section.querySelector('#article-waline'),
@@ -34,3 +36,6 @@ if (githubComments) {
     console.error(error);
   }
 }
+
+mountComments();
+document.addEventListener('pjax:complete', mountComments);

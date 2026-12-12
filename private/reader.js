@@ -38,7 +38,8 @@ const mediaTypes = new Map(Object.entries({
 
 function showArticle(post) {
   byId('title').textContent = post.title;
-  byId('body').textContent = post.body;
+  const body = byId('body');
+  body.textContent = '';
   byId('date').textContent = post.date;
   for (const file of post.files) {
     const type = mediaTypes.get(file.ext) || 'application/octet-stream';
@@ -58,6 +59,13 @@ function showArticle(post) {
     figure.append(download);
     byId('files').append(figure);
   }
+  const media = Array.from(byId('files').children);
+  const parts = post.inlineMedia ? post.body.split(/(【附件[1-8]】)/g) : [post.body];
+  parts.forEach((part, index) => {
+    const file = index % 2 ? media[Number(part[3])-1] : null;
+    if (!file) body.append(document.createTextNode(part));
+    else body.append(file.parentNode === body ? file.cloneNode(true) : file);
+  });
   byId('password').value = '';
   byId('gate').hidden = true;
   byId('article').hidden = false;
