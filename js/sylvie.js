@@ -14,7 +14,7 @@
     '#sylvie-player button{color:inherit;background:transparent;cursor:pointer;padding:0 9px;height:36px;font-size:14px}',
     '#sylvie-player .song{max-width:145px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}',
     '#sylvie-player .play{background:#376758;border-radius:50%;color:white;width:36px;flex:none}',
-    '#sylvie-player [hidden]{display:none!important}',
+    '#sylvie-player[hidden],#sylvie-player [hidden]{display:none!important}',
     '#sylvie-player .controls{position:absolute;bottom:52px;left:0;background:inherit;padding:12px;border-radius:16px;width:min(320px,90vw);box-shadow:0 4px 24px #102b3a30}',
     '#sylvie-player select,#sylvie-player audio{background:inherit;color:inherit;width:100%;display:block;margin:4px 0}'
   ].join('\n');
@@ -72,7 +72,7 @@
   audio.volume = 0.38;
   audio.onplay = () => { preference(false); pending = false; state(true); };
   audio.onpause = () => {
-    if (!audio.ended && audio.readyState > 0 && audio.paused) preference(true);
+    if (tracks.length && !audio.ended && audio.readyState > 0 && audio.paused) preference(true);
     state(!audio.paused);
   };
   audio.onended = next;
@@ -84,7 +84,7 @@
   }
   document.addEventListener('click', firstInteraction, true);
   document.addEventListener('keydown', firstInteraction, true);
-  let loading = false;
+  let loading = false, loaded = false;
   async function refreshMusic() {
     if (loading) return;
     loading = true;
@@ -92,17 +92,25 @@
     try {
       const response = await fetch('/music/playlist.json?v=' + Date.now(), {cache:'no-store'});
       if (!response.ok) throw new Error();
-      updated = (await response.json()).filter(t => /^\/mobile-media\//.test(t.src));
+      updated = (await response.json()).filter(t => t.src === fallback.src || /^\/mobile-media\//.test(t.src));
     } catch {
-      if (tracks.length) return;
+      if (loaded) return;
+      updated = [fallback];
     } finally { loading = false; }
-    if (!updated.length) updated.push(fallback);
-    if (JSON.stringify(tracks) === JSON.stringify(updated)) return;
+    if (loaded && JSON.stringify(tracks) === JSON.stringify(updated)) return;
+    loaded = true;
     const current = tracks[select.selectedIndex]?.src;
     tracks.splice(0, tracks.length, ...updated);
     select.options.length = 0;
     tracks.forEach(t => select.add(new Option(t.title, t.src)));
     select.hidden = find('.next').hidden = tracks.length < 2;
+    player.hidden = tracks.length === 0;
+    if (!tracks.length) {
+      pending = false;
+      audio.removeAttribute('src');
+      audio.load();
+      return;
+    }
     audio.loop = tracks.length === 1;
     const index = tracks.findIndex(t => t.src === current);
     if (index < 0) choose(0, !paused);
